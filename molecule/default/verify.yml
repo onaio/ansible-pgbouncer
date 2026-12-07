@@ -25,3 +25,38 @@
         host: 127.0.0.1
         port: 6432
         timeout: 30
+
+    - name: Read the installed signing key
+      ansible.builtin.stat:
+        path: /etc/apt/trusted.gpg.d/pgdg-ACCC4CF8.asc
+      register: pgbouncer_installed_key
+
+    - name: Assert the signing key is installed
+      ansible.builtin.assert:
+        that:
+          - pgbouncer_installed_key.stat.exists
+
+    - name: Try the install with a fingerprint the key does not match
+      block:
+        - name: Run the install tasks with a wrong fingerprint
+          ansible.builtin.include_role:
+            name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+            tasks_from: ubuntu.yml
+          vars:
+            pgbouncer_version: "1.26.*"
+            pgbouncer_apt_postgresql_version: 17
+            pgbouncer_apt_key_fingerprint: "0000000000000000000000000000000000000000"
+
+        - name: Record that the wrong fingerprint was accepted
+          ansible.builtin.set_fact:
+            pgbouncer_wrong_key_accepted: true
+      rescue:
+        - name: Record that the wrong fingerprint was refused
+          ansible.builtin.set_fact:
+            pgbouncer_wrong_key_refused: "{{ 'does not match' in ansible_failed_result.msg | default('') }}"
+
+    - name: Assert a key that does not match the pin is refused
+      ansible.builtin.assert:
+        that:
+          - pgbouncer_wrong_key_accepted is not defined
+          - pgbouncer_wrong_key_refused | default(false) | bool

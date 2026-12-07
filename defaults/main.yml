@@ -37,6 +37,8 @@ pgbouncer_server_tls_ca_content: "{{ lookup('url', 'https://s3.amazonaws.com/rds
 # Whether to install the apt repository with PgBouncer
 pgbouncer_install_repository: true
 pgbouncer_apt_key_id: "ACCC4CF8"
+# Full fingerprint the downloaded key must match before apt trusts it
+pgbouncer_apt_key_fingerprint: "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8"
 pgbouncer_apt_key_url: "https://www.postgresql.org/media/keys/{{ pgbouncer_apt_key_id }}.asc"
 # Version of the PostgreSQL apt repository
 pgbouncer_apt_postgresql_version: 12
