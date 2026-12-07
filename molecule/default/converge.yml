@@ -12,6 +12,21 @@
     pgbouncer_server_tls_sslmode: disable
     pgbouncer_server_tls_ca_content: ""
   tasks:
-    - name: Run the role
+    - name: Run the role with the restart path, passing the flag as a string
       ansible.builtin.include_role:
         name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+      vars:
+        reload_not_restart: "False"
+
+    - name: Install the PostgreSQL client used by the reload path
+      ansible.builtin.apt:
+        pkg: postgresql-client
+        state: present
+
+    - name: Run the role with the reload path, as in reload_not_restart=True
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+      vars:
+        reload_not_restart: "True"
+      tags:
+        - molecule-idempotence-notest
