@@ -1,25 +1,70 @@
 ---
 - name: Make sure the CA certificates are available
-  apt:
+  ansible.builtin.apt:
     pkg: ca-certificates
     state: present
 
-- name: Add PgBouncer repository apt-key
-  apt_key:
-    id: "{{ pgbouncer_apt_key_id }}"
-    url: "{{ pgbouncer_apt_key_url }}"
-    state: present
-  when: pgbouncer_apt_key_url and pgbouncer_apt_key_id and pgbouncer_install_repository
+- name: Install and verify the PgBouncer repository signing key
+  when:
+    - pgbouncer_apt_key_url | default("") | length > 0
+    - pgbouncer_apt_key_id | default("") | length > 0
+    - pgbouncer_install_repository | bool
+  block:
+    - name: Make sure GnuPG is available to check the signing key
+      ansible.builtin.apt:
+        pkg: gnupg
+        state: present
+        update_cache: true
+        cache_valid_time: 600
+
+    - name: Download the PgBouncer repository signing key
+      ansible.builtin.get_url:
+        url: "{{ pgbouncer_apt_key_url }}"
+        dest: "/var/tmp/pgdg-{{ pgbouncer_apt_key_id }}.asc"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Read the downloaded signing key
+      when: not ansible_check_mode
+      ansible.builtin.command:
+        argv:
+          - gpg
+          - --show-keys
+          - --with-colons
+          - "/var/tmp/pgdg-{{ pgbouncer_apt_key_id }}.asc"
+      register: pgbouncer_apt_key_details
+      changed_when: false
+
+    - name: Check the signing key matches the pinned fingerprint
+      when: not ansible_check_mode
+      vars:
+        pgbouncer_key_lines: "{{ pgbouncer_apt_key_details.stdout_lines }}"
+      ansible.builtin.assert:
+        that:
+          - pgbouncer_key_lines | select('match', '^pub:') | list | length == 1
+          - (pgbouncer_key_lines | select('match', '^fpr:') | first).split(':')[9] == pgbouncer_apt_key_fingerprint | replace(' ', '') | upper
+        fail_msg: "The key at {{ pgbouncer_apt_key_url }} does not match pgbouncer_apt_key_fingerprint"
+
+    - name: Add PgBouncer repository signing key
+      when: not ansible_check_mode
+      ansible.builtin.copy:
+        src: "/var/tmp/pgdg-{{ pgbouncer_apt_key_id }}.asc"
+        dest: "/etc/apt/trusted.gpg.d/pgdg-{{ pgbouncer_apt_key_id }}.asc"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
 
 - name: Add PgBouncer repository
-  apt_repository:
+  ansible.builtin.apt_repository:
     repo: "{{ pgbouncer_apt_repository }}"
     state: present
   when: pgbouncer_apt_repository | default('') | length != 0 and pgbouncer_install_repository
 
-- name: ensure pgbouncer is installed
-  apt:
+- name: Ensure pgbouncer is installed
+  ansible.builtin.apt:
     pkg: "pgbouncer={{ pgbouncer_version }}"
     state: present
-    update_cache: yes
+    update_cache: true
     cache_valid_time: 600
