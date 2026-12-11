@@ -57,14 +57,37 @@
         mode: "0644"
 
 - name: Add PgBouncer repository
-  ansible.builtin.apt_repository:
-    repo: "{{ pgbouncer_apt_repository }}"
-    state: present
-  when: pgbouncer_apt_repository | default('') | length != 0 and pgbouncer_install_repository
+  when: pgbouncer_install_repository | bool
+  block:
+    - name: Install the library deb822_repository needs
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+
+    - name: Remove the one-line repository file left by apt_repository
+      ansible.builtin.file:
+        path: "/etc/apt/sources.list.d/{{ item }}"
+        state: absent
+      loop:
+        - apt_postgresql_org_pub_repos_apt_.list
+        - apt_postgresql_org_pub_repos_apt.list
+
+    - name: Add the PGDG repository
+      ansible.builtin.deb822_repository:
+        name: pgdg
+        types: deb
+        uris: "{{ pgbouncer_apt_repository_uri }}"
+        suites: "{{ pgbouncer_apt_repository_suite }}"
+        components: "{{ pgbouncer_apt_repository_components }}"
+        state: present
+      register: pgbouncer_pgdg_repository
+      failed_when:
+        - pgbouncer_pgdg_repository is failed
+        - not (ansible_check_mode and 'must be installed to use check mode' in (pgbouncer_pgdg_repository.msg | default('')))
 
 - name: Ensure pgbouncer is installed
   ansible.builtin.apt:
     pkg: "pgbouncer={{ pgbouncer_version }}"
     state: present
     update_cache: true
-    cache_valid_time: 600
+    cache_valid_time: "{{ 0 if pgbouncer_pgdg_repository | default({}) is changed else 600 }}"

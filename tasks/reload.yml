@@ -3,7 +3,10 @@
   tags:
     - pgbouncer
     - pgbouncer-pause
-  ansible.builtin.raw: "PGPASSWORD={{ pgsql_password }} /usr/bin/psql -U {{ pgsql_user }} -h 127.0.0.1 -p 6432 -c \"PAUSE;\" pgbouncer"
+  ansible.builtin.command: "/usr/bin/psql -U {{ pgsql_user }} -h 127.0.0.1 -p 6432 -c \"PAUSE;\" pgbouncer"
+  environment:
+    PGPASSWORD: "{{ pgsql_password }}"
+  no_log: true
   register: pgbouncer_pause
   changed_when: pgbouncer_pause.rc == 0
 
@@ -18,6 +21,9 @@
   tags:
     - pgbouncer
     - pgbouncer-resume
-  ansible.builtin.raw: "PGPASSWORD={{ pgsql_password }} /usr/bin/psql -U {{ pgsql_user }} -h 127.0.0.1 -p 6432 -c \"RESUME;\" pgbouncer"
+  ansible.builtin.command: "/usr/bin/psql -U {{ pgsql_user }} -h 127.0.0.1 -p 6432 -c \"RESUME;\" pgbouncer"
+  environment:
+    PGPASSWORD: "{{ pgsql_password }}"
+  no_log: true
   register: pgbouncer_resume
   changed_when: pgbouncer_resume.rc == 0

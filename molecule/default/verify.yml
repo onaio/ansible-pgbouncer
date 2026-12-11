@@ -60,3 +60,22 @@
         that:
           - pgbouncer_wrong_key_accepted is not defined
           - pgbouncer_wrong_key_refused | default(false) | bool
+
+    - name: Read the PGDG repository file
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/pgdg.sources
+      register: pgbouncer_pgdg_sources
+
+    - name: Find any one-line PGDG repository file
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt_.list
+      register: pgbouncer_pgdg_list
+
+    - name: Assert the PGDG repository is a deb822 source only
+      vars:
+        pgbouncer_pgdg_sources_text: "{{ pgbouncer_pgdg_sources.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'URIs: http://apt.postgresql.org/pub/repos/apt/' in pgbouncer_pgdg_sources_text"
+          - "'Components: main 17' in pgbouncer_pgdg_sources_text"
+          - not pgbouncer_pgdg_list.stat.exists
