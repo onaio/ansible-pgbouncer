@@ -1,7 +1,7 @@
 ---
 - name: Install PgBouncer on Ubuntu
   ansible.builtin.include_tasks: ubuntu.yml
-  when: ansible_distribution == 'Ubuntu'
+  when: ansible_facts['distribution'] == 'Ubuntu'
 
 - name: Copy pgbouncer default
   tags: pgbouncer
